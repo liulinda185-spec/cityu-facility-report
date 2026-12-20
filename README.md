@@ -106,3 +106,26 @@ deliberately out of scope for this pilot.
 
 Model accuracy: 93% on held-out test (14 classes, 350 examples).
 Asset-code path (`AD-0142` etc.) bypasses the model entirely: 99% confidence.
+
+## Reporter usability improvements
+
+- Keyboard skip link, visible focus, and focused submission/tracking results.
+- Photo preview and removal, with JPEG/PNG/WebP and 5 MB checks before uploading.
+- Emergency guidance when safety or emergency impact is selected.
+- Cancelled outdated AI suggestions, so editing the description clears stale service selections.
+- Copyable tracking links, readable status and priority labels, and local timeline dates.
+- Ticket lookup accepts lowercase codes and explains empty, missing, and unavailable results.
+
+Photos and email addresses stay out of public tracking responses. Browser photo
+checks supplement the existing server checks; they do not replace them.
+
+### macOS / Linux quick start
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt requests
+python ml/train.py
+export OFFICER_TOKEN='replace-with-a-long-random-secret'
+uvicorn app.main:app --reload --port 8000
+```
