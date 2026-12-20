@@ -28,3 +28,7 @@ Thumbs.db
 
 # HF upload assembly (local staging only, not part of the repo)
 hf_deploy/
+
+# Photo model candidates and private datasets
+ml/vision-*/
+vision-dataset*/

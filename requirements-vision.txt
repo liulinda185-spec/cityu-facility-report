@@ -1,0 +1,5 @@
+# Optional local image training/inference. Install after requirements.txt.
+# A CPU worker is recommended; keep this off the Render free web instance.
+# Pin a matching, established torch/torchvision pair.
+torch==2.6.0
+torchvision==0.21.0

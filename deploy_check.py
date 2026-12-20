@@ -14,6 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 REQUIRED = [
+    "app/reporting.py", "app/static/insights.js",
+    "app/vision/service.py", "app/vision/model.py", "app/vision/routes.py",
+    "app/static/vision.js", "ml/train_vision.py", "VISION.md",
     "requirements.txt", "render.yaml", "seed_training_data.csv",
     "categories.csv", "ml/train.py", "app/main.py", "app/db.py",
     "app/analytics.py", "app/dashboard.py", "app/monitor.py",

@@ -106,3 +106,59 @@ deliberately out of scope for this pilot.
 
 Model accuracy: 93% on held-out test (14 classes, 350 examples).
 Asset-code path (`AD-0142` etc.) bypasses the model entirely: 99% confidence.
+
+## Reporter usability improvements
+
+- Keyboard skip link, visible focus, and focused submission/tracking results.
+- Photo preview and removal, with JPEG/PNG/WebP and 5 MB checks before uploading.
+- Emergency guidance when safety or emergency impact is selected.
+- Cancelled outdated AI suggestions, so editing the description clears stale service selections.
+- Copyable tracking links, readable status and priority labels, and local timeline dates.
+- Ticket lookup accepts lowercase codes and explains empty, missing, and unavailable results.
+
+Photos and email addresses stay out of public tracking responses. Browser photo
+checks supplement the existing server checks; they do not replace them.
+
+### macOS / Linux quick start
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt requests
+python ml/train.py
+# Set OFFICER_TOKEN in your environment, or use the generated startup token.
+uvicorn app.main:app --reload --port 8000
+```
+
+## Photo AI and officer-reviewed image training
+
+Photo reports now have an officer-only damage review panel, optional student
+training consent, and training progress counts. Optional local vision backends
+can suggest damage types; approved photos can train a campus-specific image
+classifier. AI predictions never automatically become labels or change priority.
+
+**Setup, thresholds, limitations and training:** [VISION.md](VISION.md).
+Photo AI is disabled by default until a local vision model is configured.
+
+
+## Quick issue choices and repeated-report charts
+
+Students can select a common issue (lighting, air conditioning, water/drainage,
+doors/access, furniture, cleaning, signage), choose **Other**, or write their own
+description. Notes are optional for a common choice and required for Other.
+
+The officer workspace and operations dashboard now show repeated issue signals,
+report counts, unresolved counts, anonymous reporting sessions and a daily trend.
+Officers can filter 7/30/90 days in the workspace and open the related reports.
+Groupings are potential repeats, not confirmed duplicates. Selected issue types
+are grouped by area and asset where supplied; legacy/Other reports need similar
+descriptions within the same area, asset and service group. Report frequency
+never automatically changes safety priority.
+
+The chart counts committed tickets, not client telemetry. Reporting sessions
+are anonymous browsers, **not verified students**; repeat submissions from one
+browser count as one session in a group. Raw session IDs are never returned to
+the chart or public tracking. The link to an anonymous session is cleared after
+180 days on startup. Older reports without session data still count as reports.
+
+Checks: `python -m unittest -v test_reporting_choices`.
