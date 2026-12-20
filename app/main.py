@@ -19,6 +19,8 @@ from .assistant.tools import Api
 from .ratelimit import allow
 from . import monitor
 from . import storage
+from .vision import service as vision
+from .vision.routes import make_router as vision_router
 
 app = FastAPI(title="CityU Facility Report")
 BASE = Path(__file__).resolve().parent
@@ -160,10 +162,13 @@ def public_base(request: Request) -> str:
 @app.on_event("startup")
 def startup():
     init_db()
+    vision.init_schema()
     seed_lookups()
     update_zone_labels()
     reseed_categories()
     prune()
+
+app.include_router(vision_router(officer_ok, officer_actor))
 
 # ---------- Session identity for analytics ----------
 
@@ -431,6 +436,7 @@ async def create_report(
     reporter_email: str = Form(""),
     category_code: str = Form(""),
     photo: UploadFile = File(None),
+    photo_training_consent: bool = Form(False),
 ):
     description = (description or "").strip()
     if len(description) < 3:
@@ -549,6 +555,14 @@ Photo: {'uploaded' if photo_path else 'none'}
 Track: {link}
 Claim: {base}/officer
 """
+    if photo_path:
+        try:
+            vision.register(code, photo_training_consent)
+            if vision.backend() in {"local", "ollama"}:
+                background.add_task(vision.run_assessment, code)
+        except Exception as exc:
+            # A saved report must succeed even when the optional AI is unavailable.
+            print(f"[vision] registration failed: {type(exc).__name__}", flush=True)
     background.add_task(send_safe, team_email, f"[{priority}] {code} — {description[:60]}", body)
     if reporter_email:
         background.add_task(

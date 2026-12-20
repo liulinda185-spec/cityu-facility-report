@@ -58,3 +58,22 @@ def public_url(filename: str) -> str:
     if _enabled:
         return f"{_PUBLIC}/{filename}"
     return f"/uploads/{filename}"
+
+
+def read(filename: str, max_bytes: int = 5 * 1024 * 1024) -> bytes:
+    """Bounded private read for vision/training; never fetch a supplied URL."""
+    import re
+    if not filename or not re.fullmatch(r"photo-[a-f0-9]{16}\.(jpg|png|webp)", filename):
+        raise ValueError("Invalid stored photo name")
+    if _enabled:
+        body = _s3().get_object(Bucket=_BUCKET, Key=filename)["Body"]
+        try:
+            data = body.read(max_bytes + 1)
+        finally:
+            body.close()
+    else:
+        with open(UPLOAD_DIR / filename, "rb") as source:
+            data = source.read(max_bytes + 1)
+    if not data or len(data) > max_bytes:
+        raise ValueError("Stored photo is empty or too large")
+    return data

@@ -126,6 +126,16 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt requests
 python ml/train.py
-export OFFICER_TOKEN='replace-with-a-long-random-secret'
+# Set OFFICER_TOKEN in your environment, or use the generated startup token.
 uvicorn app.main:app --reload --port 8000
 ```
+
+## Photo AI and officer-reviewed image training
+
+Photo reports now have an officer-only damage review panel, optional student
+training consent, and training progress counts. Optional local vision backends
+can suggest damage types; approved photos can train a campus-specific image
+classifier. AI predictions never automatically become labels or change priority.
+
+**Setup, thresholds, limitations and training:** [VISION.md](VISION.md).
+Photo AI is disabled by default until a local vision model is configured.

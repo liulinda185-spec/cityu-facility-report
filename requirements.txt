@@ -6,3 +6,5 @@ pandas==2.2.2
 joblib==1.4.2
 psycopg[binary]>=3.1,<4
 boto3==1.35.0
+
+Pillow>=11.3,<13
