@@ -139,3 +139,26 @@ classifier. AI predictions never automatically become labels or change priority.
 
 **Setup, thresholds, limitations and training:** [VISION.md](VISION.md).
 Photo AI is disabled by default until a local vision model is configured.
+
+
+## Quick issue choices and repeated-report charts
+
+Students can select a common issue (lighting, air conditioning, water/drainage,
+doors/access, furniture, cleaning, signage), choose **Other**, or write their own
+description. Notes are optional for a common choice and required for Other.
+
+The officer workspace and operations dashboard now show repeated issue signals,
+report counts, unresolved counts, anonymous reporting sessions and a daily trend.
+Officers can filter 7/30/90 days in the workspace and open the related reports.
+Groupings are potential repeats, not confirmed duplicates. Selected issue types
+are grouped by area and asset where supplied; legacy/Other reports need similar
+descriptions within the same area, asset and service group. Report frequency
+never automatically changes safety priority.
+
+The chart counts committed tickets, not client telemetry. Reporting sessions
+are anonymous browsers, **not verified students**; repeat submissions from one
+browser count as one session in a group. Raw session IDs are never returned to
+the chart or public tracking. The link to an anonymous session is cleared after
+180 days on startup. Older reports without session data still count as reports.
+
+Checks: `python -m unittest -v test_reporting_choices`.

@@ -18,6 +18,7 @@ from .assistant import llm as llm_mod
 from .assistant.tools import Api
 from .ratelimit import allow
 from . import monitor
+from . import reporting
 from . import storage
 from .vision import service as vision
 from .vision.routes import make_router as vision_router
@@ -163,6 +164,7 @@ def public_base(request: Request) -> str:
 def startup():
     init_db()
     vision.init_schema()
+    reporting.init_schema()
     seed_lookups()
     update_zone_labels()
     reseed_categories()
@@ -232,7 +234,8 @@ def dashboard_page(request: Request, response: Response, days: int = 14, token: 
     if not officer_ok(request, token):
         return HTMLResponse(render_denied(), status_code=403)
     window = max(1, min(days, 90))
-    return HTMLResponse(render_dashboard(summary(window), window, token, monitor.generate(window)))
+    return HTMLResponse(render_dashboard(summary(window), window, token, monitor.generate(window),
+        reporting.repeat_summary(window, similarity_score)))
 
 # ---------- Assistant (formerly a separate Flask service) ----------
 # These handlers are deliberately *sync* (def, not async def): they block on
@@ -323,6 +326,22 @@ def api_monitor_refresh(request: Request, days: int = 7, token: str = ""):
     monitor.generate(window, force=True)
     suffix = "" if request.cookies.get(OFFICER_COOKIE) else f"&token={token}"
     return RedirectResponse(f"/dashboard?days={window}{suffix}", status_code=303)
+
+@app.get("/api/issue-choices")
+def issue_choices():
+    return [{"code": code, **choice} for code, choice in reporting.ISSUE_CHOICES.items()]
+
+
+@app.get("/api/report-insights")
+def report_insights(request: Request, days: int = 30, open_only: bool = False,
+                    as_html: bool = False, token: str = ""):
+    if not officer_ok(request, token):
+        raise HTTPException(403, "Officer sign-in required")
+    data = reporting.repeat_summary(days, similarity_score, open_only)
+    if as_html:
+        return HTMLResponse(reporting.render_insights(data))
+    return data
+
 
 # ---------- Lookup endpoints ----------
 
@@ -432,22 +451,24 @@ async def create_report(
     asset_code: str = Form(""),
     symptom: str = Form(""),
     impact: str = Form("P3"),
-    description: str = Form(...),
+    description: str = Form(""),
+    issue_kind: str = Form(""),
     reporter_email: str = Form(""),
     category_code: str = Form(""),
     photo: UploadFile = File(None),
     photo_training_consent: bool = Form(False),
 ):
-    description = (description or "").strip()
-    if len(description) < 3:
-        raise HTTPException(400, "Please describe the issue")
-    if len(description) > 2000:
-        raise HTTPException(400, "Description is too long (2000 characters max)")
+    try:
+        issue_kind, description = reporting.resolve_description(issue_kind, description)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    report_session = session_of(request, response)
     reporter_email = (reporter_email or "").strip()
     if reporter_email and not EMAIL_RE.match(reporter_email):
         raise HTTPException(400, "That email address does not look valid")
 
-    group, conf, _ = classify(description, symptom, asset_code)
+    classification_text = reporting.ISSUE_CHOICES.get(issue_kind, {}).get("description", "") + " " + description
+    group, conf, _ = classify(classification_text.strip(), symptom, asset_code)
 
     # Confidence gate: a coin-flip prediction must not silently route a ticket
     # to the wrong specialist inbox. We keep the predicted group on the row (for
@@ -506,6 +527,8 @@ async def create_report(
         conn.execute("INSERT INTO status_events (ticket_id, from_status, to_status, note, created_at) VALUES (?,?,?,?,?)",
                      (ticket_id, None, "NEW",
                       f"AI unsure (confidence {conf:.2f}, guessed {group}) — officer review before routing", now))
+    conn.execute("INSERT INTO report_details (ticket_code, issue_kind, session_id) VALUES (?,?,?)",
+                 (code, issue_kind, report_session))
     conn.commit()
 
     # Route email: if specific category chosen, use its team_email; else group inbox
@@ -531,7 +554,7 @@ async def create_report(
     # Authoritative: the row is committed, so this counts as a real submission.
     safe_record(
         "report_submitted",
-        session=session_of(request, response),
+        session=report_session,
         page="index",
         ticket_code=code,
         props={"priority": priority, "group": group,
@@ -623,13 +646,13 @@ def queue(request: Request, response: Response, status: str = "NEW", token: str 
         raise HTTPException(403, "Bad officer token")
     conn = get_conn()
     rows = conn.execute("""
-        SELECT t.*,
+        SELECT t.*, d.issue_kind,
           (SELECT c.id FROM compilation_members m JOIN ticket_compilations c ON c.id=m.compilation_id
            WHERE m.ticket_id=t.id AND c.status='OPEN' LIMIT 1) AS compilation_id,
           (SELECT COUNT(*) FROM compilation_members m WHERE m.compilation_id=(
            SELECT c.id FROM compilation_members m2 JOIN ticket_compilations c ON c.id=m2.compilation_id
            WHERE m2.ticket_id=t.id AND c.status='OPEN' LIMIT 1)) AS compiled_count
-        FROM tickets t WHERE status=? ORDER BY
+        FROM tickets t LEFT JOIN report_details d ON d.ticket_code=t.code WHERE status=? ORDER BY
         CASE priority WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 WHEN 'P3' THEN 3 ELSE 4 END,
         created_at
     """, (status,)).fetchall()

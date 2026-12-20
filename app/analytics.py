@@ -412,6 +412,6 @@ def summary(days: int = 14) -> dict:
         },
         "devices": {name: len(seen) for name, seen in devices.items()},
         "by_day": [{"day": d, **by_day[d]} for d in sorted(by_day)],
-        "by_event": sorted(by_event.items(), key=lambda kv: -kv[1])[:12],
+        "by_event": sorted(by_event.items(), key=lambda kv: -kv[1]),
         "total_events": len(rows),
     }

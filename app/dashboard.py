@@ -8,6 +8,7 @@ when someone prints it for a supervisor. Everything here is computed from
 from __future__ import annotations
 
 from html import escape
+from .reporting import render_insights
 
 CSS = """
 *{box-sizing:border-box}
@@ -168,7 +169,8 @@ def _watch_block(brief: dict | None, days: int, token: str) -> str:
   </section>"""
 
 
-def render_dashboard(data: dict, days: int, token: str, brief: dict | None = None) -> str:
+def render_dashboard(data: dict, days: int, token: str, brief: dict | None = None, repeated: dict | None = None) -> str:
+    repeated_html = render_insights(repeated) if repeated else ""
     funnel = data["funnel"]
     tickets = data["tickets"]
     tracking = data["tracking"]
@@ -273,6 +275,7 @@ def render_dashboard(data: dict, days: int, token: str, brief: dict | None = Non
   {watch_html}
   <div class="kpis">{kpi_html}</div>
   {empty_note}
+  {repeated_html}
 
   <div class="two">
     <section>
